@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Wheel of Fortune – TV Show</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: radial-gradient(circle at center, #1e3c72, #2a5298);
+        color: white;
+        overflow-x: hidden;
+    }
+
+    h1 {
+        text-align: center;
+        margin-top: 20px;
+        font-size: 40px;
+        text-shadow: 0 0 20px #00aaff;
+    }
+
+    /* EDITOR MODE */
+    #editor {
+        width: 90%;
+        max-width: 800px;
+        margin: 20px auto;
+        background: rgba(0,0,0,0.4);
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    label {
+        font-size: 18px;
+        font-weight: bold;
+    }
+
+    input, textarea {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        margin-bottom: 15px;
+        border-radius: 8px;
+        border: none;
+        font-size: 16px;
+    }
+
+    button {
+        padding: 12px 20px;
+        border: none;
+        border-radius: 8px;
+        background: #00c3ff;
+        color: black;
+        font-weight: bold;
+        font-size: 18px;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    button:hover {
+        background: #4dd2ff;
+    }
+
+    /* GAME MODE */
+    #game {
+        display: none;
+        text-align: center;
+        margin-top: 20px;
+    }
+
+    #puzzle-display {
+        font-size: 40px;
+        letter-spacing: 10px;
+        margin: 20px 0;
+        text-shadow: 0 0 15px #ffffff;
+    }
+
+    #wheel-container {
+        margin: 20px auto;
+    }
+
+    #back-btn {
+        margin-top: 20px;
+        background: #ff4444;
+        color: white;
+    }
+</style>
+</head>
+<body>
+
+<h1>Wheel of Fortune – TV Show</h1>
+
+<!-- EDITOR MODE -->
+<div id="editor">
+    <label>Puzzle (textul de ghicit):</label>
+    <input id="puzzle-input" type="text" value="ROATA NOROCULUI">
+
+    <label>Segmente roată (separate prin virgulă):</label>
+    <textarea id="segments-input" rows="3">100,200,300,Pierzi rândul,Bonus</textarea>
+
+    <button onclick="startGame()">PRESENT GAME</button>
+</div>
+
+<!-- GAME MODE -->
+<div id="game">
+    <div id="puzzle-display"></div>
+
+    <div id="wheel-container">
+        <canvas id="wheel" width="350" height="350"></canvas>
+        <br>
+        <button onclick="spinWheel()">Învârte Roata</button>
+    </div>
+
+    <button onclick="revealLetter()">Reveal Letter</button>
+
+    <br><br>
+    <button id="back-btn" onclick="backToEditor()">Back to Editor</button>
+</div>
+
+<script>
+/* GLOBAL VARS */
+let puzzle = "";
+let maskedPuzzle = "";
+let segments = [];
+let currentAngle = 0;
+let spinning = false;
+
+/* SWITCH TO GAME MODE */
+function startGame() {
+    puzzle = document.getElementById("puzzle-input").value.toUpperCase();
+    segments = document.getElementById("segments-input").value.split(",").map(s => s.trim());
+
+    maskedPuzzle = puzzle.replace(/[A-ZĂÂÎȘȚ]/g, "_");
+
+    document.getElementById("puzzle-display").textContent = maskedPuzzle;
+
+    document.getElementById("editor").style.display = "none";
+    document.getElementById("game").style.display = "block";
+
+    drawWheel();
+}
+
+/* BACK TO EDITOR */
+function backToEditor() {
+    document.getElementById("editor").style.display = "block";
+    document.getElementById("game").style.display = "none";
+}
+
+/* REVEAL LETTER */
+function revealLetter() {
+    let hiddenIndexes = [];
+    for (let i = 0; i < puzzle.length; i++) {
+        if (maskedPuzzle[i] === "_" && /[A-ZĂÂÎȘȚ]/.test(puzzle[i])) {
+            hiddenIndexes.push(i);
+        }
+    }
+
+    if (hiddenIndexes.length === 0) return;
+
+    let randomIndex = hiddenIndexes[Math.floor(Math.random() * hiddenIndexes.length)];
+    maskedPuzzle = maskedPuzzle.substring(0, randomIndex) + puzzle[randomIndex] + maskedPuzzle.substring(randomIndex + 1);
+
+    document.getElementById("puzzle-display").textContent = maskedPuzzle;
+}
+
+/* WHEEL DRAWING */
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+function drawWheel() {
+    const radius = canvas.width / 2;
+    const cx = radius;
+    const cy = radius;
+    const sliceAngle = 2 * Math.PI / segments.length;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < segments.length; i++) {
+        const startAngle = currentAngle + i * sliceAngle;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+
+        ctx.fillStyle = i % 2 === 0 ? "#00aaff" : "#0077cc";
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "white";
+        ctx.font = "18px Arial";
+        ctx.fillText(segments[i], radius - 10, 5);
+        ctx.restore();
+    }
+}
+
+/* SPIN WHEEL */
+function spinWheel() {
+    if (spinning) return;
+    spinning = true;
+
+    const spinTime = 3000;
+    const start = performance.now();
+    const startAngle = currentAngle;
+    const extraRotations = 4 + Math.random() * 2;
+
+    function animate(time) {
+        const t = (time - start) / spinTime;
+        if (t >= 1) {
+            spinning = false;
+            currentAngle = startAngle + extraRotations * 2 * Math.PI;
+            currentAngle %= 2 * Math.PI;
+            drawWheel();
+            return;
+        }
+        const ease = 1 - Math.pow(1 - t, 3);
+        currentAngle = startAngle + ease * extraRotations * 2 * Math.PI;
+        drawWheel();
+        requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+}
+</script>
+
+</body>
+</html>
